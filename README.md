@@ -6,9 +6,9 @@ avec une architecture KISS.
 
 ## Télécharger et démarrer
 
-**[Télécharger Peppol Viewer 0.1.7 (fichier HTML, 1,29 Mo)](https://github.com/BernardDeSaedeleer/peppol-viewer/releases/download/v0.1.7/Peppol-Viewer-0.1.7.html)** · [Notes de la préversion du 14 novembre 2026](https://github.com/BernardDeSaedeleer/peppol-viewer/releases/tag/v0.1.7)
+**[Télécharger Peppol Viewer 0.1.8 (fichier HTML autonome)](https://github.com/BernardDeSaedeleer/peppol-viewer/releases/download/v0.1.8/Peppol-Viewer-0.1.8.html)** · [Notes de la préversion du 4 décembre 2026](https://github.com/BernardDeSaedeleer/peppol-viewer/releases/tag/v0.1.8)
 
-Double-cliquez sur `Peppol-Viewer-0.1.7.html` pour l’ouvrir dans votre navigateur.
+Double-cliquez sur `Peppol-Viewer-0.1.8.html` pour l’ouvrir dans votre navigateur.
 Déposez votre facture XML dans la zone prévue ou cliquez dans cette zone pour la
 choisir. Ce fichier contient toute l’application et fonctionne hors ligne. Pour
 l’utiliser sur un autre poste, copiez simplement le fichier HTML.
@@ -20,10 +20,11 @@ nécessite Internet ; aucune vérification automatique n’est effectuée.
 Cette **préversion** est destinée aux premiers essais et retours utilisateurs.
 La pagination PDF reste à vérifier selon le navigateur et le document.
 
-La **v0.1.8 en préparation** ajoute les plaques d’immatriculation présentes dans
+La **v0.1.8, publiée en préversion le 4 décembre 2026**, ajoute les plaques d’immatriculation présentes dans
 les propriétés des articles XML, sous la description de chaque véhicule à l’écran
-et à l’impression. Les données source restent inchangées. Le lien de téléchargement
-ci-dessus pointe vers la dernière préversion publiée, la v0.1.7.
+et à l’impression. Elle exclut aussi le bulletin lorsque le XML contient plusieurs
+blocs de totaux, montants à payer ou communications dans un même moyen de paiement.
+La facture reste consultable et les données XML restent inchangées.
 
 La **v0.1.5, publiée le 30 octobre 2026**, ajoute un bulletin
 d’aide au paiement en fin de facture lorsque les informations permettent de
@@ -81,7 +82,7 @@ du spécimen public Febelfin utilisé dans l’exemple de bulletin : aucun paiem
 doit être effectué. Le guide précise les montants attendus et les fonctionnalités
 à tester. Les exemples 08 à 12 permettent de comparer les accents précomposés et
 décomposés, les limites de 26/27 caractères, une communication trop longue et un
-IBAN invalide. L’exemple 13 présente deux véhicules avec leur plaque et une ligne
+IBAN invalide. [L’exemple 13](exemples/13-plaques-immatriculation.xml) présente deux véhicules avec leur plaque et une ligne
 sans plaque. Ces fichiers sont exclus de la publication statique. L’archive v0.1.6
 ci-dessous ne contient pas le nouvel exemple 13, disponible dans le dépôt.
 
@@ -111,7 +112,7 @@ Les données manquantes sont affichées par un tiret avec avertissement pour les
 Les prix affichés sont les prix nets fournis par le XML ; le détail d’une remise déjà
 intégrée au prix n’est pas développé. Le XML original reste la référence.
 
-### Bulletin d’aide au paiement — v0.1.6
+### Bulletin d’aide au paiement
 
 Le bulletin reprend le montant restant à payer, le bénéficiaire, l’IBAN et la
 communication à la fin de la facture. Il apparaît uniquement pour une facture en
@@ -125,6 +126,12 @@ structurée valide. Les avoirs, prélèvements, mandats, cartes, espèces, factu
 soldées, autres devises et comptes multiples n’affichent pas ce bulletin. La présence
 d’une carte exclut aussi le bulletin si le code indique un virement ; plusieurs
 identifiants bancaires dans un seul compte sont également refusés.
+Depuis la v0.1.8, plusieurs blocs `LegalMonetaryTotal`, plusieurs `PayableAmount`
+sur ce chemin ou plusieurs `PaymentID` dans un même `PaymentMeans` empêchent aussi
+le bulletin, même si les éléments sont identiques ou vides. Le lecteur ne choisit
+pas une valeur pour composer le bulletin : la consultation conserve les
+premières valeurs extraites, sans modifier le XML. Ces contrôles ciblés ne sont
+pas une validation complète Peppol.
 Dans chaque cas d’exclusion, une explication concise accompagne la mention
 « Bulletin de virement indisponible ». Cela concerne aussi les avoirs, les
 paiements en espèces et les autres devises : la facture reste affichée et n’est
@@ -261,14 +268,14 @@ Numérotation `MAJEURE.MINEURE.CORRECTIF` :
 - `0.1.5` : préversion du 30 octobre 2026 ; bulletin d’aide au paiement et présentation des communications structurées belges.
 - `0.1.6` introduit le gabarit Febelfin à dimensions fixes, les exclusions explicites et les accents combinants (31 octobre 2026).
 - `0.1.7` regroupe l’application dans un seul fichier HTML, publié en préversion le 14 novembre 2026.
-- `0.1.8` en préparation : plaques d’immatriculation par ligne à l’écran et dans le PDF, sans modification du XML.
+- `0.1.8` : préversion du 4 décembre 2026 ; plaques d’immatriculation par ligne à l’écran et dans le PDF, et exclusion du bulletin en présence de totaux ou de communications multiples, sans modification du XML.
 - `0.2.0` : ajout de fonctionnalités pendant la phase de préparation.
 - `1.0.0` : première version stable ; ensuite, changement majeur pour une évolution
   incompatible, mineur pour une fonction compatible, correctif pour une réparation.
 
 Pour préparer une distribution : modifier `version` dans `package.json`, décrire les
 changements dans [`CHANGELOG.md`](CHANGELOG.md), exécuter les tests puis
-`node scripts/build.mjs`. Pour la candidate v0.1.8, préparer une copie de `dist/index.html`
+`node scripts/build.mjs`. Pour la v0.1.8, le fichier distribué est une copie de `dist/index.html`
 nommée `Peppol-Viewer-0.1.8.html`. Conserver chaque version
 déjà distribuée sans en remplacer les fichiers ; attribuer un nouveau numéro à la
 distribution suivante. `node scripts/version.mjs` permet aussi de synchroniser

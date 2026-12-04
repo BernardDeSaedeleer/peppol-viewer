@@ -95,6 +95,9 @@
       : `${externalLinkCount} liens renvoient vers des documents complémentaires. Peppol Viewer ne les ouvre pas.`);
     const invoice = {
       credit, id: value(root, 'cbc:ID'), typeCode: value(root, credit ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode'),
+      // Retain occurrence counts for payment eligibility without changing the displayed values.
+      legalMonetaryTotalCount: nodes(root, 'cac:LegalMonetaryTotal').length,
+      payableAmountCount: nodes(root, 'cac:LegalMonetaryTotal/cbc:PayableAmount').length,
       issueDate: value(root, 'cbc:IssueDate'), dueDate: value(root, 'cbc:DueDate') || value(root, 'cac:PaymentMeans/cbc:PaymentDueDate'), currency,
       supplier, customer, payee: first(root, 'cac:PayeeParty') ? party(first(root, 'cac:PayeeParty')) : null,
       references: [
@@ -118,7 +121,7 @@
       adjustments: nodes(root, 'cac:AllowanceCharge').map(adjustment), totals,
       taxAmount: mainTax ? amount(mainTax, 'cbc:TaxAmount') : { value: '', currency },
       taxes: nodes(mainTax, 'cac:TaxSubtotal').map(t => ({ base: amount(t, 'cbc:TaxableAmount'), amount: amount(t, 'cbc:TaxAmount'), category: value(t, 'cac:TaxCategory/cbc:ID'), percent: value(t, 'cac:TaxCategory/cbc:Percent'), exemption: value(t, 'cac:TaxCategory/cbc:TaxExemptionReason') || value(t, 'cac:TaxCategory/cbc:TaxExemptionReasonCode') })),
-      payments: nodes(root, 'cac:PaymentMeans').map(p => ({ code: value(p, 'cbc:PaymentMeansCode'), reference: value(p, 'cbc:PaymentID'), account: value(p, 'cac:PayeeFinancialAccount/cbc:ID'), accountCount: Math.max(nodes(p, 'cac:PayeeFinancialAccount').length, nodes(p, 'cac:PayeeFinancialAccount/cbc:ID').length), name: value(p, 'cac:PayeeFinancialAccount/cbc:Name'), bank: value(p, 'cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID'), mandate: value(p, 'cac:PaymentMandate/cbc:ID'), hasMandate: !!first(p, 'cac:PaymentMandate'), hasCardAccount: !!first(p, 'cac:CardAccount') })),
+      payments: nodes(root, 'cac:PaymentMeans').map(p => ({ code: value(p, 'cbc:PaymentMeansCode'), reference: value(p, 'cbc:PaymentID'), referenceCount: nodes(p, 'cbc:PaymentID').length, account: value(p, 'cac:PayeeFinancialAccount/cbc:ID'), accountCount: Math.max(nodes(p, 'cac:PayeeFinancialAccount').length, nodes(p, 'cac:PayeeFinancialAccount/cbc:ID').length), name: value(p, 'cac:PayeeFinancialAccount/cbc:Name'), bank: value(p, 'cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID'), mandate: value(p, 'cac:PaymentMandate/cbc:ID'), hasMandate: !!first(p, 'cac:PaymentMandate'), hasCardAccount: !!first(p, 'cac:CardAccount') })),
       terms: values(root, 'cac:PaymentTerms/cbc:Note'), notes: values(root, 'cbc:Note'), documents, warnings,
     };
     if (invoice.lines.some(l => !l.name || !l.quantity || !l.amount.value)) warnings.push('Certaines lignes sont incomplètes. Les données absentes sont indiquées par un tiret.');
@@ -187,10 +190,13 @@
     if (data?.credit !== false) return unavailable('Le type de document ne permet pas d’établir un bulletin de virement.');
     if (!data.currency) return unavailable('La devise de la facture est absente.');
     if (data.currency !== 'EUR') return unavailable('Le bulletin est réservé aux factures en euros.');
+    if (data.legalMonetaryTotalCount > 1) return unavailable('La facture contient plusieurs blocs de totaux ; aucun n’est choisi automatiquement.');
+    if (data.payableAmountCount > 1) return unavailable('La facture contient plusieurs montants à payer ; aucun n’est choisi automatiquement.');
     if (!data.payments?.length) return unavailable('Aucun moyen de paiement n’est renseigné dans la facture.');
     if (data.payments.length !== 1) return unavailable('Plusieurs moyens de paiement sont renseignés ; aucun n’est choisi automatiquement.');
     const payment = data.payments[0];
     if (!payment) return unavailable('Les informations du moyen de paiement sont absentes.');
+    if (payment.referenceCount > 1) return unavailable('Le moyen de paiement contient plusieurs communications de paiement ; aucune n’est choisie automatiquement.');
     if (payment.hasMandate || payment.mandate) return unavailable('Un mandat de paiement est renseigné ; aucun bulletin de virement n’est proposé.');
     if (payment.hasCardAccount) return unavailable('Un paiement par carte est renseigné ; aucun bulletin de virement n’est proposé.');
     const code = String(payment.code ?? '').trim();

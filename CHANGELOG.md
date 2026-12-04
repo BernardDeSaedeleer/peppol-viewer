@@ -3,7 +3,7 @@
 Chaque version distribuée conserve son numéro et ses fichiers. Les changements
 suivants appartiennent à une nouvelle version, renseignée dans `package.json`.
 
-## 0.1.8 — en préparation
+## 0.1.8 — 2026-12-04 — préversion
 
 - Affichage de la plaque d’immatriculation sous la description de chaque véhicule,
   à l’écran et dans la facture imprimée ou enregistrée en PDF, lorsque le XML la fournit.
@@ -11,7 +11,17 @@ suivants appartiennent à une nouvelle version, renseignée dans `package.json`.
   `Plaque d’immatriculation`. Chaque plaque reste liée à sa ligne ; les valeurs
   absentes ou vides n’ajoutent aucun libellé. Les données XML ne sont pas modifiées.
 - Exemple fictif 13 avec deux véhicules et une ligne sans plaque.
+- Exclusion du bulletin si le XML contient plusieurs blocs `LegalMonetaryTotal`,
+  plusieurs `PayableAmount` sur leur chemin complet ou plusieurs `PaymentID` dans
+  un même `PaymentMeans`, avec un motif français propre à chaque cas. Les éléments
+  identiques ou vides sont comptés ; la facture reste consultable avec ses premières
+  valeurs extraites. Les données XML et les montants sous forme de chaînes sont conservés.
+- Contrôle limité à l’admissibilité du bulletin, sans validation Peppol complète.
 - Distribution conservée sous la forme d’un fichier HTML autonome.
+- 75 tests réussis sur les sources, puis sur les scripts extraits du HTML autonome ;
+  build réussi. Les plaques et deux cas d’exclusion ont été observés dans un
+  navigateur via HTTP local. L’ouverture `file://` hors ligne et le PDF natif
+  restent à vérifier ; la séquence complète de remplacement a été testée en DOM simulé.
 
 ## 0.1.7 — 2026-11-14 — préversion
 

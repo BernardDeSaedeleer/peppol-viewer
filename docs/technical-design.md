@@ -1,9 +1,11 @@
 # Peppol Viewer — Conception technique
 
-La **v0.1.8 en préparation**, documentée le 4 décembre 2026, ajoute la restitution
-des plaques d’immatriculation par ligne, à l’écran et à l’impression. Elle part
-de la dernière version GitHub publiée, la v0.1.7. Le mapping et ses limites sont
-décrits en section 5.3 ; les résultats historiques ci-dessous gardent leur portée.
+La **v0.1.8, publiée en préversion le 4 décembre 2026**, ajoute la restitution
+des plaques d’immatriculation par ligne, à l’écran et à l’impression, et refuse
+le bulletin en présence de totaux ou de communications de paiement multiples.
+Elle part de la dernière version GitHub publiée, la v0.1.7. Le mapping et ses
+limites sont décrits en sections 5.3, 5.5 et 5.6 ; les résultats historiques
+ci-dessous gardent leur portée.
 
 La **v0.1.7, publiée en préversion le 14 novembre 2026**, réunit l’application
 dans un seul fichier HTML téléchargeable. Les 57 tests passent. Les 20 scénarios
@@ -203,6 +205,8 @@ type Invoice = {
   lines: Line[];
   adjustments: Adjustment[];
   totals: Record<string, Amount>;
+  legalMonetaryTotalCount: number;
+  payableAmountCount: number;
   taxAmount: Amount;
   taxes: TaxSubtotal[];
   payments: Payment[];
@@ -401,6 +405,20 @@ Les totaux monétaires proviennent de `cac:LegalMonetaryTotal` :
 La ligne récapitulative « TVA » vient du `TaxTotal` retenu, pas de
 `LegalMonetaryTotal`. Aucun taux effectif ou total manquant n’est calculé.
 
+Deux métadonnées à la racine du modèle préservent les cardinalités nécessaires
+au bulletin, indépendamment des premières valeurs retenues pour la consultation :
+
+| Métadonnée | Chemin compté depuis la racine |
+| --- | --- |
+| `legalMonetaryTotalCount` | `cac:LegalMonetaryTotal` |
+| `payableAmountCount` | `cac:LegalMonetaryTotal/cbc:PayableAmount`, à travers tous les blocs de totaux |
+
+Ces compteurs utilisent `nodes(...).length` : ils comptent les éléments, même
+vides ou identiques, avec les chemins directs et les URI de namespaces de la
+section 4.3. Les helpers `first`, `value` et `amount` restent inchangés. Leurs
+premières valeurs restent consultables ; l’aperçu n’est pas une restitution
+exhaustive des doublons présents dans le XML.
+
 ### 5.6 Paiement et documents associés
 
 Tous les groupes `cac:PaymentMeans` sont parcourus.
@@ -409,6 +427,7 @@ Tous les groupes `cac:PaymentMeans` sont parcourus.
 | --- | --- | --- |
 | `code` | `cbc:PaymentMeansCode` | Moyen de paiement connu, sinon code brut |
 | `reference` | `cbc:PaymentID` | Communication, avec présentation belge si reconnue |
+| `referenceCount` | `cbc:PaymentID` | Nombre d’éléments directs, même identiques ou vides, pour exclure une communication ambiguë du bulletin |
 | `account` | `cac:PayeeFinancialAccount/cbc:ID` | Compte / IBAN |
 | `accountCount` | Groupes `cac:PayeeFinancialAccount` et leurs `cbc:ID` | Maximum des deux nombres, pour exclure plusieurs comptes ou plusieurs identifiants dans un seul compte |
 | `name` | `cac:PayeeFinancialAccount/cbc:Name` | Titulaire |
@@ -511,8 +530,8 @@ aucune écriture dans le XML d’origine.
 
 ### 6.5 Bulletin d’aide au paiement
 
-L’admissibilité du bulletin ajouté à la fin de la facture est évaluée dans une
-fonction interne commune qui fournit les données du virement ou une raison
+L’admissibilité du bulletin ajouté à la fin de la facture est évaluée dans la
+fonction interne commune `assessTransfer`, qui fournit les données du virement ou une raison
 d’exclusion. `transferDetails(data)` conserve son contrat public historique :
 un objet si le paiement est admissible, `null` sinon. Toutes les conditions
 suivantes doivent être réunies :
@@ -521,8 +540,10 @@ suivantes doivent être réunies :
 | --- | --- |
 | Document | Facture `Invoice`, jamais une note de crédit |
 | Devise | Facture et montant à payer en EUR, sans conversion |
+| Cardinalités des totaux | Aucun compteur `legalMonetaryTotalCount` ou `payableAmountCount` supérieur à 1 |
 | Montant | `LegalMonetaryTotal/PayableAmount` strictement positif, représentable exactement en euros et centimes, sans arrondi ni recalcul |
 | Moyen de paiement | Un seul groupe `PaymentMeans`, un seul compte bénéficiaire et un seul identifiant bancaire |
+| Communication | `referenceCount` du moyen de paiement inférieur ou égal à 1 ; une communication absente reste permise pour un virement explicite |
 | Compte | Un IBAN dont la forme et la clé modulo 97 sont valides |
 | Bénéficiaire | Un nom disponible selon la priorité ci-dessous |
 | Code | `30`, `58` ou `42` ; code `1` ou absent seulement avec un compte `BE` et une communication structurée belge valide |
@@ -533,6 +554,22 @@ plusieurs moyens de paiement, plusieurs comptes ou plusieurs identifiants dans
 un même compte empêchent l’affichage du bulletin. Un `CardAccount` présent avec
 un code de virement reste exclu. Le bloc paiement général reste disponible. Le cas du code `1` repose
 sur le contexte belge complet : ce code seul n’est pas assimilé à un virement.
+
+Les trois contrôles de cardinalité ajoutés en v0.1.8 utilisent strictement
+`> 1`, sans imposer de compteur aux objets construits manuellement. Après le
+type de document et la devise, les blocs de totaux sont contrôlés, puis les
+montants à payer ; après la sélection du seul moyen de paiement, ses
+communications sont contrôlées. Les motifs correspondants sont :
+
+| Compteur supérieur à 1 | Motif |
+| --- | --- |
+| `legalMonetaryTotalCount` | La facture contient plusieurs blocs de totaux ; aucun n’est choisi automatiquement. |
+| `payableAmountCount` | La facture contient plusieurs montants à payer ; aucun n’est choisi automatiquement. |
+| `referenceCount` | Le moyen de paiement contient plusieurs communications de paiement ; aucune n’est choisie automatiquement. |
+
+`transferDetails` et `febelfinDetails` partagent ces exclusions. Aucun montant ni
+texte n’est fusionné, corrigé ou réécrit. Ces contrôles ciblés du bulletin ne
+remplacent pas une validation complète XSD/Schematron Peppol.
 
 `febelfinDetails(data)` reprend aussi la raison des exclusions préalables. Pour
 un document déjà lu, elle renvoie toujours un objet de résultat ; une exclusion
@@ -883,6 +920,7 @@ trouvent dans la section exploitation.
 | Communications belges | Clé modulo 97, clé `97`, zéros initiaux, séparateurs usuels, références libres ou invalides conservées |
 | Bulletin | Codes admis, contexte belge du code `1` ou absent, montant exact, priorité du bénéficiaire et de son adresse |
 | Exclusions du bulletin | Avoirs, devises, montants non admissibles, IBAN invalide, mandats même vides, cartes même avec code de virement, groupes de comptes ou identifiants bancaires multiples |
+| Cardinalités du bulletin | Blocs de totaux, montants à payer sur leur chemin complet et communications multiples ; éléments vides ou identiques comptés, préfixes renommés, namespaces étrangers ignorés, virement explicite sans communication conservé |
 | Gabarit Febelfin | Limites 26/27 caractères, 34/35 caractères, huit chiffres euros, BIC, caractères incompatibles, composants d’adresse et absence de mutation d’un modèle gelé |
 | Entrées refusées | Vide, XML mal formé, format inconnu, profil différent, DTD, dépassement de taille |
 | Encodages | UTF-8, UTF-16 LE, ISO-8859-1 déclaré et octets invalides |
@@ -893,8 +931,9 @@ trouvent dans la section exploitation.
 | Événements | Dépôt simulé, refus de plusieurs fichiers, délégation de l’impression |
 
 Les fixtures et leur provenance sont documentées dans
-[tests/fixtures/README.md](../tests/fixtures/README.md). Les quatre fichiers XML
-proviennent de l’archive OpenPeppol de mai 2026. Aucun document personnel n’est
+[tests/fixtures/README.md](../tests/fixtures/README.md). Quatre fichiers XML
+proviennent de l’archive OpenPeppol de mai 2026 ; `payment-cardinality.xml` est
+une fixture fictive dédiée au contrôle du bulletin. Aucun document personnel n’est
 nécessaire à l’exécution des tests.
 
 L’adaptateur de `tests/app.test.mjs` fournit un DOM minimal et simule des méthodes
@@ -1006,20 +1045,25 @@ Les fichiers de facture privés restent locaux. Les exemples, captures et
 éventuels documents partagés doivent utiliser uniquement des données fictives
 ou les spécimens publics déjà documentés.
 
-### 10.5 Vérifications de la candidate v0.1.8
+### 10.5 Vérifications de la v0.1.8
 
 Contrôles du **4 décembre 2026**, sur une branche issue de `main` GitHub
 au commit `df30addb111d157ec115d01d940c49a4f4f6ff7a` (v0.1.7) :
 
 | Contrôle | Résultat et portée |
 | --- | --- |
-| Tests automatisés | **65 tests sur 65 passent** : 19 lecteur XML, 21 paiement, 23 application et 2 construction/version |
+| Tests automatisés | **75 tests sur 75 passent** : 19 lecteur XML, 30 paiement, 24 application et 2 construction/version ; même résultat avec les scripts extraits du HTML autonome |
 | Plaques | Libellés reconnus, valeurs absentes ou vides, plusieurs véhicules, plusieurs occurrences, namespaces, notes de crédit et valeurs conservées sans second décodage |
 | HTML autonome | Build réussi, scripts et styles embarqués, empreintes CSP vérifiées ; bulletin conservé |
+| Cardinalités | Tests des trois compteurs, des doublons identiques ou vides et des namespaces ; motifs d’exclusion et consultation préservés |
 | Écran | Exemple 13 ouvert par sélection de fichier dans le navigateur intégré depuis le HTML construit servi localement : plaques sous les deux véhicules, aucune mention sous la troisième ligne, bulletin présent |
+| Bulletin dans le navigateur | Via HTTP local, bulletin témoin observé avec 42 EUR et `DEMO-1` ; exclusion observée pour le cas 02 (montants multiples) et le cas 05 (montants et communications multiples dans l’ordre inverse) |
+| Remplacement des factures | Séquence normal → ambigu → normal vérifiée en DOM simulé, avec suppression de l’ancien bulletin et retour du bulletin ; la séquence complète avec les cinq XML n’a pas été vérifiée dans un vrai navigateur |
 | Facture fournie | Contrôle local de la plaque attendue ; toutes les autres données du modèle restent identiques à celles extraites par la v0.1.7 ; empreinte du fichier XML inchangée |
 | Impression | Le test applicatif vérifie que la commande d’impression reçoit le même contenu de facture, avec les plaques ; la classe `line-detail` garde ses styles d’impression existants |
 | PDF natif | La commande Imprimer / PDF a expiré dans le navigateur intégré, sans PDF exploitable. Le rendu PDF natif de cette version reste à vérifier ; le test de contenu ne valide pas la pagination |
+| `file://` hors ligne | Ouverture refusée par le contrôle automatique d’autorisation de l’environnement ; parcours hors ligne non exécuté dans un vrai navigateur |
+| Console, CSP et réseau | Empreintes CSP contrôlées par les tests de build. L’absence d’erreurs JavaScript/CSP et de requêtes HTTP(S) sur le parcours complet hors ligne n’a pas été vérifiée |
 
 Aucune facture privée ni donnée issue de celle-ci n’est ajoutée au dépôt ou au
 fichier distribué. L’exemple 13 utilise exclusivement les données fictives et le
@@ -1030,7 +1074,7 @@ spécimen public documentés dans le guide des exemples.
 ### 11.1 Exécution locale
 
 Pour l’usage direct, ouvrir le fichier HTML de la version téléchargée avec un
-navigateur moderne. La candidate actuelle est `Peppol-Viewer-0.1.8.html`.
+navigateur moderne. Le fichier de cette version est `Peppol-Viewer-0.1.8.html`.
 Depuis les sources, le même fichier se trouve sous `dist/index.html` après le build.
 Node et pnpm servent au développement.
 
@@ -1095,7 +1139,7 @@ installées, les archives et les factures personnelles ne font pas partie du dé
 
 Avant une distribution, exécuter les tests, renseigner la version dans
 `package.json` et les changements dans `CHANGELOG.md`, puis construire `dist/`.
-Pour la candidate v0.1.8, le fichier à préparer est une copie de `dist/index.html`
+Pour la v0.1.8, le fichier distribué est une copie de `dist/index.html`
 nommée `Peppol-Viewer-0.1.8.html`. Les exemples et leur guide se trouvent dans le
 dossier `exemples/` du dépôt.
 
@@ -1129,7 +1173,7 @@ ne démontre pas la prise en charge du nouveau format.
 
 | Limite actuelle | Conséquence pratique |
 | --- | --- |
-| Pas de XSD/Schematron ou contrôle des cardinalités | Des erreurs métier peuvent rester invisibles |
+| Pas de validation XSD/Schematron ni de contrôle exhaustif des cardinalités | Des erreurs métier peuvent rester invisibles ; seuls les contrôles ciblés du bulletin sont réalisés |
 | Première occurrence pour beaucoup de champs simples | Les répétitions inattendues ne sont pas toutes restituées |
 | Mapping synthétique | Certaines informations de livraison, propriétés d’articles autres que les plaques reconnues, détails de prix et identifiants restent hors aperçu |
 | Devise seulement reconnue par sa forme | Un code de trois lettres n’est pas nécessairement une devise valide |

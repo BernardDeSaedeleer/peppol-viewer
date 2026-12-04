@@ -120,6 +120,56 @@ function assertUnavailable(invoice, reasonPattern) {
   assert.match(section.textContent, /Les données de la facture restent affichées intégralement/);
 }
 
+test('ambiguous XML keeps the invoice printable, removes an old slip and restores it on return to a control', () => {
+  const control = fs.readFileSync(new URL('fixtures/payment-cardinality.xml', import.meta.url), 'utf8');
+  const amount42 = '<cbc:PayableAmount currencyID="EUR">42.00</cbc:PayableAmount>';
+  const amount84 = '<cbc:PayableAmount currencyID="EUR">84.00</cbc:PayableAmount>';
+  const reference1 = '<cbc:PaymentID>DEMO-1</cbc:PaymentID>';
+  const reference2 = '<cbc:PaymentID>DEMO-2</cbc:PaymentID>';
+  assert.ok(control.includes(amount42) && control.includes(reference1));
+  const amountsReason = 'La facture contient plusieurs montants à payer ; aucun n’est choisi automatiquement.';
+  const referencesReason = 'Le moyen de paiement contient plusieurs communications de paiement ; aucune n’est choisie automatiquement.';
+  const totalsReason = 'La facture contient plusieurs blocs de totaux ; aucun n’est choisi automatiquement.';
+  const cases = [
+    [control.replace(amount42, amount42 + amount84), amountsReason],
+    [control.replace(reference1, reference1 + reference2), referencesReason],
+    [control.replace(amount42, amount42 + amount84).replace(reference1, reference1 + reference2), amountsReason],
+    [control.replace(amount42, amount84 + amount42).replace(reference1, reference2 + reference1), amountsReason],
+    [control.replace(amount42, amount42 + '<cbc:PayableAmount currencyID="EUR"/>'), amountsReason],
+    [control.replace(reference1, reference1 + '<cbc:PaymentID/>'), referencesReason],
+    [control.replace('</cac:LegalMonetaryTotal>', '</cac:LegalMonetaryTotal><cac:LegalMonetaryTotal/>'), totalsReason],
+  ];
+  const h = harness();
+  const invoice = h.doc.getElementById('invoice');
+  const open = source => h.registered[0].execute({ xml: source });
+  const assertControl = () => {
+    assert.equal(h.doc.getElementById('preview').hidden, false);
+    const slips = invoice.getElementsByTagName('svg');
+    assert.equal(slips.length, 1);
+    assert.match(slips[0].textContent, /42,00 EUR/);
+    assert.match(slips[0].textContent, /DEMO-1/);
+    assert.doesNotMatch(invoice.textContent, /Bulletin de virement indisponible/);
+  };
+  for (const [source, reason] of cases) {
+    open(control);
+    assertControl();
+    open(source);
+    assert.equal(h.doc.getElementById('preview').hidden, false);
+    assert.ok(lineDescriptions(invoice).length > 0);
+    assertUnavailable(invoice, /plusieurs/);
+    assert.ok(invoice.textContent.includes(reason));
+    assert.match(invoice.textContent, /Montant à payer/);
+    const printBefore = h.printCount();
+    h.doc.getElementById('print').click();
+    assert.equal(h.printCount(), printBefore + 1);
+    assert.equal(h.printedInvoice(), h.serialized());
+    assert.doesNotMatch(h.printedInvoice(), /<svg/);
+    assert.ok(h.printedInvoice().includes(reason));
+    open(control);
+    assertControl();
+  }
+});
+
 test('Belgian payment information and the final slip show the same structured reference', () => {
   const h = harness();
   h.registered[0].execute({ xml: transferXml });
