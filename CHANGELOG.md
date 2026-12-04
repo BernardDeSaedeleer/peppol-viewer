@@ -19,9 +19,19 @@ suivants appartiennent à une nouvelle version, renseignée dans `package.json`.
 - Contrôle limité à l’admissibilité du bulletin, sans validation Peppol complète.
 - Distribution conservée sous la forme d’un fichier HTML autonome.
 - 75 tests réussis sur les sources, puis sur les scripts extraits du HTML autonome ;
-  build réussi. Les plaques et deux cas d’exclusion ont été observés dans un
-  navigateur via HTTP local. L’ouverture `file://` hors ligne et le PDF natif
-  restent à vérifier ; la séquence complète de remplacement a été testée en DOM simulé.
+  build réussi. À la publication du 4 décembre, les plaques et deux cas d’exclusion
+  avaient été observés dans un navigateur via HTTP local. L’ouverture `file://`
+  hors ligne et le PDF natif restaient à vérifier ; la séquence complète de
+  remplacement avait été testée en DOM simulé.
+
+**Complément documentaire du 5 décembre 2026 :** les exports PDF Chromium sous
+Windows des exemples 05, 07 et 13 à 16 ont été contrôlés, ainsi que le parcours
+`file://` hors ligne consigné par le kit. Résultat normal réussi avec réserve ;
+le mode strict échoue uniquement sur une frange de fond blanc de 0,1078 mm,
+sans débordement du décor ou des données. Douze contre-épreuves sur douze détectées.
+L’aperçu natif Windows, le papier et la reconnaissance bancaire restent à contrôler.
+Voir la [section de vérification v0.1.8](docs/technical-design.md#105-vérifications-de-la-v018).
+Ce complément ne modifie ni le programme ni le fichier HTML distribué.
 
 ## 0.1.7 — 2026-11-14 — préversion
 
