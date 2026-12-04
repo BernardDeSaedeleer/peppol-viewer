@@ -2,7 +2,7 @@
 
 Ces fichiers utilisent des sociétés, adresses et références fictives. Les
 coordonnées de paiement sont inventées, sauf l’IBAN du spécimen public Febelfin
-repris dans les exemples 07 à 11 et 13 pour tester sa clé de contrôle. L’exemple 12
+repris dans les exemples 07 à 11 et 13 à 16 pour tester sa clé de contrôle. L’exemple 12
 utilise volontairement un IBAN invalide. Les identifiants « DEMO »,
 « BE0000000000 » et « COMPTE-FICTIF-NE-PAS-PAYER » ne sont pas utilisables.
 **Aucun paiement ni envoi sur le réseau Peppol ne doit être effectué.**
@@ -31,8 +31,11 @@ Ils servent à tester le lecteur. Ils ne constituent pas des factures à émettr
 | [11-communication-trop-longue.xml](11-communication-trop-longue.xml) | Communication libre de 35 caractères, virement explicite (code 58) | **292,82 EUR** ; communication complète dans le paiement ; « La communication dépasse les 34 caractères du gabarit. » |
 | [12-iban-invalide.xml](12-iban-invalide.xml) | Compte bénéficiaire volontairement invalide | **292,82 EUR** ; compte conservé dans le paiement ; « L’IBAN du bénéficiaire est invalide. » |
 | [13-plaques-immatriculation.xml](13-plaques-immatriculation.xml) | Deux véhicules et une ligne sans plaque ; propriétés d’article avec deux libellés reconnus | **292,82 EUR** ; `DEMO-A` sous le véhicule A, `DEMO-B` sous le véhicule B, aucun libellé de plaque sous les frais ; bulletin présent |
+| [14-plusieurs-blocs-totaux.xml](14-plusieurs-blocs-totaux.xml) | Deux blocs `LegalMonetaryTotal` identiques | **292,82 EUR** ; facture consultable, bulletin absent ; « La facture contient plusieurs blocs de totaux ; aucun n’est choisi automatiquement. » |
+| [15-plusieurs-montants-a-payer.xml](15-plusieurs-montants-a-payer.xml) | Deux `PayableAmount` (292,82 puis 584,00 EUR) dans un seul bloc de totaux | **292,82 EUR** affichés ; facture consultable, bulletin absent ; « La facture contient plusieurs montants à payer ; aucun n’est choisi automatiquement. » |
+| [16-plusieurs-communications.xml](16-plusieurs-communications.xml) | Deux `PaymentID` dans un seul `PaymentMeans` | **292,82 EUR** et **+++202/6000/10195+++** affichés ; facture consultable, bulletin absent ; « Le moyen de paiement contient plusieurs communications de paiement ; aucune n’est choisie automatiquement. » |
 
-Les exemples 07 à 11 et 13 utilisent l’IBAN du spécimen public Febelfin (`BE68 5390 0754 7034`) pour exercer le contrôle de clé. Sa validité syntaxique ne signifie pas qu’un paiement est autorisé. **Ne pas payer**. La communication et les autres données restent fictives.
+Les exemples 07 à 11 et 13 à 16 utilisent l’IBAN du spécimen public Febelfin (`BE68 5390 0754 7034`) pour exercer le contrôle de clé. Sa validité syntaxique ne signifie pas qu’un paiement est autorisé. **Ne pas payer**. La communication et les autres données restent fictives.
 
 Pour la candidate v0.1.6, le nom fictif « Atelier Pixel Démo » reste dans la limite
 de 26 caractères du gabarit. La communication structurée doit occuper seule sa
@@ -88,6 +91,33 @@ leur conformité à un format national.
 Vérifier le même ordre dans l’aperçu d’impression et le PDF. Rouvrir ensuite
 l’exemple 01 : aucune plaque de l’exemple précédent ne doit subsister. Les
 autres propriétés fictives de l’exemple 13 (contrat, châssis) restent hors aperçu.
+
+## Vérifier les totaux et communications multiples — v0.1.8
+
+Les exemples **14 à 16** dérivent de l’exemple **07**, avec des répétitions
+volontaires non conformes aux cardinalités attendues. Leur XML reste lisible.
+Ils servent à vérifier les exclusions ciblées du bulletin, pas une validation
+Peppol complète.
+
+Dans le **14**, le bloc de totaux est répété à l’identique. Les deux blocs
+contiennent chacun un montant à payer de 292,82 EUR : même identiques, ils doivent
+exclure le bulletin avec le motif concernant les blocs de totaux.
+
+Dans le **15**, un seul bloc de totaux contient deux montants à payer : 292,82 puis
+584,00 EUR. Dans le **16**, un seul moyen de paiement contient les communications
+`202600010195` puis `202600010296`.
+
+La consultation conserve les premières valeurs extraites : **292,82 EUR** et
+**+++202/6000/10195+++** dans les trois exemples. Le lecteur ne fusionne ni ne
+corrige les données XML ; le bulletin est remplacé par le motif du tableau.
+
+Pour un essai manuel, ouvrir successivement **07 → 14 → 07 → 15 → 07 → 16 → 07**,
+un fichier à la fois. À chaque exemple 14, 15 ou 16, vérifier que l’ancien bulletin
+disparaît et que le motif attendu accompagne la mention « Bulletin de virement
+indisponible ». À chaque retour au 07, vérifier que le bulletin revient et que
+l’ancien motif disparaît. Contrôler aussi l’absence de bulletin dans l’aperçu
+d’impression des exemples 14 à 16. Ce parcours décrit les résultats attendus,
+sans attester d’un contrôle navigateur ou PDF déjà réalisé.
 
 ## Vérifier les erreurs
 

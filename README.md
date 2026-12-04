@@ -76,15 +76,20 @@ navigateurs compatibles. Les lignes d’un tableau large défilent horizontaleme
 
 ## Exemples de démonstration
 
-Le dossier [`exemples`](exemples/README.md) contient treize documents de démonstration
+Le dossier [`exemples`](exemples/README.md) contient seize documents de démonstration
 et deux fichiers volontairement invalides. Les données sont fictives, sauf l’IBAN
 du spécimen public Febelfin utilisé dans l’exemple de bulletin : aucun paiement ne
 doit être effectué. Le guide précise les montants attendus et les fonctionnalités
 à tester. Les exemples 08 à 12 permettent de comparer les accents précomposés et
 décomposés, les limites de 26/27 caractères, une communication trop longue et un
 IBAN invalide. [L’exemple 13](exemples/13-plaques-immatriculation.xml) présente deux véhicules avec leur plaque et une ligne
-sans plaque. Ces fichiers sont exclus de la publication statique. L’archive v0.1.6
-ci-dessous ne contient pas le nouvel exemple 13, disponible dans le dépôt.
+sans plaque. Les exemples [14](exemples/14-plusieurs-blocs-totaux.xml),
+[15](exemples/15-plusieurs-montants-a-payer.xml) et
+[16](exemples/16-plusieurs-communications.xml) introduisent volontairement des
+blocs de totaux, montants à payer ou communications multiples : la facture reste
+consultable, avec un motif d’exclusion du bulletin. Ces fichiers sont exclus de
+la publication statique. L’archive v0.1.6 ci-dessous ne contient pas les exemples
+13 à 16, disponibles dans le dépôt.
 
 [Télécharger les exemples fictifs et leur guide](https://github.com/BernardDeSaedeleer/peppol-viewer/releases/download/v0.1.6/Exemples-Peppol-Viewer-0.1.6.zip).
 
