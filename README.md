@@ -18,7 +18,10 @@ page et comparez les versions publiées au numéro de votre copie. Cette consult
 nécessite Internet ; aucune vérification automatique n’est effectuée.
 
 Cette **préversion** est destinée aux premiers essais et retours utilisateurs.
-La pagination PDF reste à vérifier selon le navigateur et le document.
+L’export PDF Chromium sous Windows a été vérifié sur six exemples le 5 décembre
+2026 ; les résultats et leur portée figurent dans la
+[section de vérification v0.1.8](docs/technical-design.md#105-vérifications-de-la-v018).
+L’aperçu d’impression natif, les autres configurations et le papier restent à contrôler.
 
 La **v0.1.8, publiée en préversion le 4 décembre 2026**, ajoute les plaques d’immatriculation présentes dans
 les propriétés des articles XML, sous la description de chaque véhicule à l’écran
@@ -35,8 +38,9 @@ La **v0.1.6, publiée le 31 octobre 2026**, remplace
 ce bulletin adaptatif par un gabarit inspiré des directives Febelfin, avec des
 dimensions d’impression fixes de **210 × 101,6 mm**. Cette préversion ajoute les
 raisons d’exclusion du bulletin et un comptage commun des caractères accentués
-pour leur placement dans les cases, sans modifier les données XML. La mesure
-physique du PDF ou du papier et la reconnaissance bancaire restent à vérifier.
+pour leur placement dans les cases, sans modifier les données XML. À cette date,
+les dimensions dans le PDF et sur papier ainsi que la reconnaissance bancaire
+restaient à vérifier.
 
 Auteur : [Bernard De Saedeleer](https://www.linkedin.com/in/bernard-de-saedeleer-059070aa).
 © 2026 Bernard De Saedeleer.
@@ -225,6 +229,20 @@ rappellent le XML et la lecture comptable. Cette image est chargée localement,
 sans service externe. Les mouvements restent discrets, sans animation en boucle,
 et sont désactivés si le navigateur demande de réduire les animations.
 
+Le **4 décembre 2026**, les **75 tests de la v0.1.8** passent sur les sources puis
+sur les scripts extraits du HTML autonome. Le **5 décembre**, l’utilisateur a
+exécuté le kit PDF séparé sous Windows avec Chromium 151.0.7922.34 : les six
+exemples 05, 07 et 13 à 16 passent les contrôles usuels, et les **12 contre-épreuves**
+détectent les défauts introduits sur des copies des PDF. Les empreintes et analyses
+des douze PDF des passages normal et strict ont été revérifiées indépendamment.
+
+Le résultat normal est **réussi avec réserve**. Le mode strict échoue uniquement
+sur un débordement de **0,1078 mm du fond blanc** des bulletins 07 et 13 ; le décor
+et les données ne débordent pas. Le kit intercepte `window.print()` puis exporte
+avec `page.pdf()` : il ne valide pas l’aperçu natif Windows, le papier ni la
+reconnaissance bancaire. Les mesures et le parcours de remplacement sont détaillés
+en [section 10.5](docs/technical-design.md#105-vérifications-de-la-v018).
+
 La suite couvre la précision décimale, les exclusions du bulletin, les entrées
 refusées, l’injection de balises, la conservation de l’aperçu après erreur et la
 délégation de l’impression. Pour la v0.1.6, elle vérifie aussi les limites du
@@ -247,9 +265,10 @@ raisons d’exclusion visibles, valeurs conservées intégralement, limites de
 26 et 27 caractères en NFC/NFD, cases exactes et disparition du message au retour
 à une facture admissible. Aucune erreur ni débordement horizontal n’a été observé.
 
-La tentative d’impression dans le navigateur intégré n’a pas produit de PDF
-exploitable. La taille physique à 100 %, le rendu papier et la reconnaissance
-bancaire restent donc à vérifier avant de considérer ces usages comme validés.
+La tentative d’impression du **31 octobre 2026** dans le navigateur intégré
+n’avait pas produit de PDF exploitable. Le contrôle PDF de la v0.1.8 décrit
+ci-dessus complète cet historique. Le rendu papier à 100 % et la reconnaissance
+bancaire restent à vérifier avant de considérer ces usages comme validés.
 Une imprimante qui n’imprime pas jusqu’aux bords peut rogner le décor, situé à
 environ 2,17 mm du bord ; l’option « Ajuster à la page » ne doit pas servir à
 compenser ce rognage, car elle réduit aussi le gabarit.

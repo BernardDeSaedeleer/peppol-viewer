@@ -49,8 +49,9 @@ Contrôle du 31 octobre 2026 sur la candidate v0.1.6 : l’exemple 07 a été in
 sur ordinateur et à 390 × 844 pixels. La largeur du document reste de 375 pixels
 sans débordement horizontal, et le SVG mesure environ 307 × 148,52 pixels en
 conservant ses proportions. La tentative d’impression dans le navigateur
-intégré n’a pas fourni de PDF exploitable ; la mesure à 100 % sur PDF ou papier
-reste à réaliser. Le décor situé à environ 2,17 mm du bord peut être rogné par
+intégré n’avait pas fourni de PDF exploitable ; la mesure à 100 % sur PDF ou papier
+restait à réaliser lors de ce contrôle. Le complément Windows de la v0.1.8 est
+consigné ci-dessous. Le décor situé à environ 2,17 mm du bord peut être rogné par
 une imprimante non bord à bord : ne pas réduire le formulaire avec « Ajuster
 à la page » pour compenser.
 
@@ -116,8 +117,29 @@ un fichier à la fois. À chaque exemple 14, 15 ou 16, vérifier que l’ancien 
 disparaît et que le motif attendu accompagne la mention « Bulletin de virement
 indisponible ». À chaque retour au 07, vérifier que le bulletin revient et que
 l’ancien motif disparaît. Contrôler aussi l’absence de bulletin dans l’aperçu
-d’impression des exemples 14 à 16. Ce parcours décrit les résultats attendus,
-sans attester d’un contrôle navigateur ou PDF déjà réalisé.
+d’impression des exemples 14 à 16.
+
+## Contrôle Windows du 5 décembre 2026
+
+L’utilisateur a exécuté le kit séparé avec le HTML officiel v0.1.8 et Chromium
+151.0.7922.34, ouvert en `file://` dans un contexte hors ligne. Les journaux
+consignent le parcours **07 → 14 → 07 → 15 → 07 → 16 → 07** complet : ancien
+bulletin retiré, motif attendu affiché, puis bulletin rétabli au retour au 07.
+Ils ne signalent aucune erreur JavaScript/console/CSP ni requête HTTP(S) dans
+le contexte de test ; cela ne constitue pas un contrôle du trafic de tout le poste.
+
+Les PDF ont été réanalysés et inspectés : **05 comporte cinq pages**, **07 et 13
+deux pages** chacun, avec le bulletin sur la seconde ; **14 à 16 une page** chacun,
+sans bulletin et avec le motif exact. Les plaques `DEMO-A` et `DEMO-B` sont
+placées sous leurs véhicules, et la ligne de frais reste sans plaque. Les
+**12 contre-épreuves** détectent les défauts introduits sur des copies des PDF.
+
+Le mode normal réussit avec réserve ; le mode strict échoue uniquement sur une
+frange de fond blanc de **0,1078 mm** dans les bulletins 07 et 13. Le décor et les
+données restent dans la zone visible. Le kit intercepte `window.print()` puis
+emploie `page.pdf()` : l’aperçu natif Windows, les dimensions sur papier et la
+reconnaissance bancaire restent à vérifier. Les mesures, la configuration et
+les limites figurent dans la [section 10.5 de la conception technique](../docs/technical-design.md#105-vérifications-de-la-v018).
 
 ## Vérifier les erreurs
 

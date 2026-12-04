@@ -7,13 +7,18 @@ Elle part de la dernière version GitHub publiée, la v0.1.7. Le mapping et ses
 limites sont décrits en sections 5.3, 5.5 et 5.6 ; les résultats historiques
 ci-dessous gardent leur portée.
 
+Le **5 décembre 2026**, l’export PDF de six exemples a été vérifié avec Chromium
+sous Windows, avec une réserve limitée au fond blanc du bulletin. La section
+10.5 distingue ces résultats de l’aperçu d’impression natif, du papier et de la
+reconnaissance bancaire, qui restent à contrôler.
+
 La **v0.1.7, publiée en préversion le 14 novembre 2026**, réunit l’application
 dans un seul fichier HTML téléchargeable. Les 57 tests passent. Les 20 scénarios
 d’interface ont aussi été exécutés avec les scripts extraits du fichier distribué.
 L’ouverture par double-clic reste à confirmer dans un navigateur de bureau.
 La section 10.4 présente les contrôles du bulletin réalisés pour la v0.1.6.
-Les dimensions du bulletin dans le PDF et sur papier ainsi que la reconnaissance
-bancaire restent à vérifier.
+Ces contrôles historiques ne confirmaient pas les dimensions du bulletin dans le
+PDF ni sur papier ; les mesures PDF de la v0.1.8 sont consignées en section 10.5.
 
 Ce document décrit le fonctionnement implémenté, ses décisions de conception et
 ses limites. Il complète le [README](../README.md), qui contient le démarrage rapide.
@@ -817,7 +822,9 @@ Les réglages de la boîte de dialogue restent sous le contrôle de l’utilisat
 Un PDF ou un exemplaire papier doit être mesuré pour confirmer la taille réelle
 sur une combinaison de navigateur et d’imprimante donnée. Les contrôles de la
 v0.1.6 figurent en section 10.4. Le PDF historique de la v0.1.5, décrit en
-section 10.3, ne valide pas la géométrie du nouveau gabarit. Les observations
+section 10.3, ne valide pas la géométrie du nouveau gabarit. Les mesures de la
+v0.1.8 sous Chromium/Windows, leurs tolérances et la réserve sur le fond blanc
+figurent en section 10.5 ; elles ne valident pas une imprimante physique. Les observations
 historiques ci-dessous concernent la v0.1.2.
 
 Les zones `@bottom-left` et `@bottom-right` ajoutent le nom de l’application et
@@ -956,12 +963,15 @@ navigateur, le document utilisé et le résultat obtenu :
 5. Compléter le contrôle PDF natif des 48 lignes consigné en section 8 avec des
    factures courtes, une exonération, des avertissements, une note de crédit et
    des descriptions très longues, dans les navigateurs visés.
-6. Ouverture directe en `file://`, chargement HTTP local et accès Sites.
+6. Étendre l’ouverture directe en `file://` aux navigateurs de bureau visés,
+   notamment par double-clic, et compléter les parcours HTTP local et Sites.
+   Le parcours automatisé Chromium sous Windows est consigné en section 10.5.
 7. Étendre le contrôle WebMCP natif à d’autres navigateurs compatibles et aux
    reprises depuis le cache de navigation.
 8. Charge près des limites de taille/lignes et XML fortement imbriqué.
-9. Pour la v0.1.6, taille physique 210 × 101,6 mm du bulletin à 100 %, positions
-   des données, couleurs et absence de rognage avec les imprimantes visées.
+9. Taille physique 210 × 101,6 mm du bulletin à 100 %, positions des données,
+   couleurs et absence de rognage avec les imprimantes visées. Les mesures du
+   fichier PDF v0.1.8 ne remplacent pas cette vérification sur papier.
 10. Reconnaissance du bulletin dans les applications bancaires visées, en
     comparant montant, bénéficiaire, IBAN et communication au XML sans valider
     de paiement. Consigner application, version, appareil et résultat.
@@ -1047,6 +1057,8 @@ ou les spécimens publics déjà documentés.
 
 ### 10.5 Vérifications de la v0.1.8
 
+#### Contrôles initiaux du 4 décembre 2026
+
 Contrôles du **4 décembre 2026**, sur une branche issue de `main` GitHub
 au commit `df30addb111d157ec115d01d940c49a4f4f6ff7a` (v0.1.7) :
 
@@ -1062,12 +1074,99 @@ au commit `df30addb111d157ec115d01d940c49a4f4f6ff7a` (v0.1.7) :
 | Facture fournie | Contrôle local de la plaque attendue ; toutes les autres données du modèle restent identiques à celles extraites par la v0.1.7 ; empreinte du fichier XML inchangée |
 | Impression | Le test applicatif vérifie que la commande d’impression reçoit le même contenu de facture, avec les plaques ; la classe `line-detail` garde ses styles d’impression existants |
 | PDF natif | La commande Imprimer / PDF a expiré dans le navigateur intégré, sans PDF exploitable. Le rendu PDF natif de cette version reste à vérifier ; le test de contenu ne valide pas la pagination |
-| `file://` hors ligne | Ouverture refusée par le contrôle automatique d’autorisation de l’environnement ; parcours hors ligne non exécuté dans un vrai navigateur |
-| Console, CSP et réseau | Empreintes CSP contrôlées par les tests de build. L’absence d’erreurs JavaScript/CSP et de requêtes HTTP(S) sur le parcours complet hors ligne n’a pas été vérifiée |
+| `file://` hors ligne | À cette date, ouverture refusée par le contrôle automatique d’autorisation de l’environnement ; parcours hors ligne non exécuté dans un vrai navigateur |
+| Console, CSP et réseau | Empreintes CSP contrôlées par les tests de build. À cette date, l’absence d’erreurs JavaScript/CSP et de requêtes HTTP(S) sur le parcours complet hors ligne n’avait pas été vérifiée |
 
 Aucune facture privée ni donnée issue de celle-ci n’est ajoutée au dépôt ou au
 fichier distribué. L’exemple 13 utilise exclusivement les données fictives et le
 spécimen public documentés dans le guide des exemples.
+
+#### Export PDF Chromium sous Windows — 5 décembre 2026
+
+L’utilisateur a exécuté un kit de contrôle distinct de l’application sur son
+poste Windows, en modes normal puis strict. Les douze PDF reçus ont été relus
+avec PyMuPDF et leurs empreintes comparées aux deux rapports. Les contrôles,
+la géométrie, les pages et les verdicts de cette réanalyse correspondent aux
+résultats reçus. Les douze pages du passage normal ont également été rendues
+avec Poppler et inspectées visuellement ; les rendus normal et strict sont
+identiques page par page lors d’une comparaison raster à 72 ppp.
+
+| Élément | Configuration contrôlée |
+| --- | --- |
+| Application | HTML officiel `Peppol-Viewer-0.1.8.html`, publié depuis le commit `a898286b6ba572434eeefe2b3bb5ccb6302147a1` |
+| SHA-256 du HTML | `e432cbe1b96407aef8991ed779f983716c72728b1d552e0e6dcae84b091838a5` |
+| XML fictifs | Exemples 05, 07, 13, 14, 15 et 16 du commit `d9399707415924bec7d06c8d6b3f3c60741208ca` ; les exemples 14 à 16 ont été ajoutés après la publication du HTML |
+| Environnement | Windows AMD64, Python 3.12.16, Playwright 1.62.0, Chromium 151.0.7922.34, PyMuPDF 1.26.6 |
+| Chargement | HTML ouvert en `file://`, contexte navigateur hors ligne, service workers bloqués ; XML importés par le sélecteur de fichiers de l’application |
+| Export | `page.pdf()`, média `print`, A4 portrait, échelle 1, fonds imprimés, règles CSS de page prioritaires, en-têtes/pieds automatiques du navigateur désactivés |
+
+Le kit intercepte `window.print()` et vérifie que le bouton l’appelle une fois,
+puis exporte avec le moteur PDF de Chromium. Ce résultat
+porte sur **l’export PDF automatisé**, pas sur la boîte de dialogue, l’aperçu
+natif Windows ou Microsoft Print To PDF. Les paramètres du kit ne modifient
+ni le CSS du Viewer ni les données XML.
+
+| Exemple | Résultat observé dans le PDF |
+| --- | --- |
+| 05 — facture longue | 5 pages ; lignes 1–9, 10–23, 24–37 et 38–48 sur les pages 1 à 4, sans ligne scindée ni manquante ; en-têtes répétés, TVA et totaux en page 4 ; paiement, notes et exclusion IBAN en page 5 ; montant à payer de 2 163,48 EUR |
+| 07 — bulletin témoin | 2 pages ; facture de 292,82 EUR sur la première, bulletin unique sur la seconde ; valeurs et placement des caractères dans les cases conformes aux attentes du spécimen |
+| 13 — véhicules | 2 pages ; `DEMO-A` sous la description du véhicule A, `DEMO-B` sous celle du véhicule B, aucune plaque sous les frais ; bulletin conservé sur la seconde page |
+| 14 — blocs de totaux multiples | 1 page ; facture consultable avec 292,82 EUR, aucun bulletin, motif propre aux blocs de totaux répétés |
+| 15 — montants à payer multiples | 1 page ; première valeur de 292,82 EUR consultable, aucun bulletin, motif propre aux montants à payer répétés |
+| 16 — communications multiples | 1 page ; première communication conservée, aucun bulletin, motif propre aux communications répétées dans un moyen de paiement |
+
+Les motifs des exemples 14 à 16 ont été vérifiés dans le véritable bloc
+d’exclusion : leur citation dans les notes fictives ne suffit pas à faire
+réussir le contrôle. Les plaques sont associées aux coordonnées de leur ligne.
+L’inspection visuelle n’a relevé ni texte coupé, ni chevauchement ni page blanche
+ajoutée. L’espace libre de la dernière page du 05 reste présent, avec son
+contenu de paiement, de notes et d’exclusion.
+
+Le passage normal se termine avec **`REUSSI_AVEC_RESERVE` (code 0)** : les six PDF
+passent leurs contrôles usuels. Le passage strict se termine avec **`ECHEC`
+(code 1)** uniquement pour le fond blanc des bulletins 07 et 13.
+
+| Mesure des bulletins 07 et 13 | Valeur observée |
+| --- | --- |
+| Dimensions vectorielles | **209,9965 × 101,5983 mm**, pour une cible de 210 × 101,6 mm et une tolérance de ±0,10 mm par axe |
+| Origine dans la page | x = 0 ; y = 29,8988 mm |
+| Largeur effectivement visible du fond blanc | 209,8887 mm |
+| Débordement du fond blanc à droite | **0,1078 mm**, au-delà du seuil strict de 0,10 mm ; le mode normal tolère cette seule frange blanche jusqu’à 0,40 mm |
+| Débordement du contenu utile | **0 mm** ; les caractères et le décor restent dans la zone visible |
+| Marge droite du contenu utile | 1,6221 mm |
+
+La réserve reproduit celle du PDF Linux v0.1.7 fourni comme référence. Elle ne
+justifie pas de réduire le bulletin ou de modifier les seuils pour faire passer
+le mode strict. Aucune modification du gabarit n’a été effectuée.
+
+Les deux rapports enregistrent le parcours **07 → 14 → 07 → 15 → 07 → 16 → 07**
+complet : disparition du bulletin et apparition du motif pour chaque document
+ambigu, puis retour du bulletin et disparition du motif pour le témoin. Les
+journaux reçus ne signalent aucune erreur JavaScript ou de console, aucun
+message CSP détecté par le contrôleur, ni aucune requête HTTP(S) observée dans le
+contexte Playwright. Ce constat ne porte pas sur tout le trafic du système et
+ne constitue pas une nouvelle capture réalisée pendant la réanalyse des PDF.
+
+Les **12 contre-épreuves sur 12** ont détecté les défauts introduits sur des
+copies temporaires des vrais PDF Windows : réduction à 95 %, translation de
+1 mm, rognage du décor, case de communication masquée, page blanche ajoutée,
+page de facture supprimée, description tronquée, bouton d’impression visible,
+plaque du véhicule A supprimée et chacun des trois vrais motifs d’exclusion
+supprimé tout en conservant sa citation dans les notes. Les originaux sont
+restés inchangés. Ces essais s’ajoutent aux **28 tests du kit** sur données
+simulées ; ils sont distincts des **75 tests de l’application**.
+
+Les pièces sources (`mesures-normal`, `mesures-strict`, `journal-test.txt`) et
+les résultats de la réanalyse (`audit-independant-pdf-et-empreintes.json`,
+`contre-epreuves-etendues-12.json`) sont conservés localement, hors du dépôt.
+Ce compte rendu documentaire n’ajoute aucune dépendance à l’application et ne
+remplace pas les fichiers de la version publiée.
+
+**Restent à vérifier :** la boîte de dialogue et l’aperçu d’impression natifs
+Windows, l’impression à 100 % avec mesure sur papier, les autres combinaisons
+de navigateurs et d’imprimantes, et la reconnaissance dans les applications
+bancaires. Les contrôles du kit ne constituent ni une certification bancaire
+ni une validation Peppol complète.
 
 ## 11. Exploitation, construction et publication
 
