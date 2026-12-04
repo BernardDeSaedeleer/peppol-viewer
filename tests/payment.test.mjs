@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { DOMParser } from '@xmldom/xmldom';
 
 globalThis.DOMParser = DOMParser;
@@ -22,6 +23,150 @@ const invoice = () => ({
   payee: null,
   totals: { PayableAmount: { value: '1986.25', currency: 'EUR' } },
   payments: [{ code: '58', reference: REFERENCE, account: BE, name: '', bank: 'DEMOXXXX', mandate: '' }],
+});
+
+// Reconstructed from the audit report: the original patch and fixture were not supplied.
+const cardinalityXml = fs.readFileSync(new URL('fixtures/payment-cardinality.xml', import.meta.url), 'utf8');
+const payableNode = '<cbc:PayableAmount currencyID="EUR">42.00</cbc:PayableAmount>';
+const referenceNode = '<cbc:PaymentID>DEMO-1</cbc:PaymentID>';
+const cardinalityReasons = {
+  totals: 'La facture contient plusieurs blocs de totaux ; aucun n’est choisi automatiquement.',
+  amounts: 'La facture contient plusieurs montants à payer ; aucun n’est choisi automatiquement.',
+  references: 'Le moyen de paiement contient plusieurs communications de paiement ; aucune n’est choisie automatiquement.',
+};
+const payableNodes = entries => entries.map(([value, currency = 'EUR']) => `<cbc:PayableAmount currencyID="${currency}">${value}</cbc:PayableAmount>`).join('');
+const referenceNodes = entries => entries.map(value => `<cbc:PaymentID>${value}</cbc:PaymentID>`).join('');
+
+function assessParsedCardinality(source, counts = [1, 1, [1]], reason = '') {
+  const data = parseInvoice(source);
+  const before = structuredClone(data);
+  freeze(data);
+  assert.equal(data.legalMonetaryTotalCount, counts[0]);
+  assert.equal(data.payableAmountCount, counts[1]);
+  assert.deepEqual(data.payments.map(payment => payment.referenceCount), counts[2]);
+  const transfer = transferDetails(data);
+  const form = febelfinDetails(data);
+  assert.deepEqual(data, before, 'both transfer APIs preserve the complete frozen parsed invoice');
+  if (reason) {
+    assert.equal(transfer, null);
+    assert.deepEqual(form, { transfer: null, reason }, 'exclusion returns no transfer or drawable fields');
+  } else {
+    assert.ok(transfer);
+    assert.equal(form.reason, '');
+    assert.ok(form.fields);
+    assert.deepEqual(form.transfer, transfer);
+  }
+  return { data, transfer, form };
+}
+
+test('XML cardinalities preserve the control transfer and explicit transfers without a reference', () => {
+  const control = assessParsedCardinality(cardinalityXml);
+  assert.equal(control.data.totals.PayableAmount.value, '42.00');
+  assert.equal(control.transfer.euros, '42');
+  assert.equal(control.transfer.cents, '00');
+  assert.deepEqual(control.transfer.reference, { text: 'DEMO-1', structured: false });
+  assert.equal(control.form.fields.reference, 'DEMO-1');
+  assert.equal(control.data.warnings.length, 0);
+  for (const code of ['30', '58', '42']) {
+    const source = cardinalityXml.replace('>58</cbc:PaymentMeansCode>', `>${code}</cbc:PaymentMeansCode>`);
+    for (const [replacement, count] of [['', 0], ['<cbc:PaymentID/>', 1]]) {
+      const { transfer, form } = assessParsedCardinality(source.replace(referenceNode, replacement), [1, 1, [count]]);
+      assert.deepEqual(transfer.reference, { text: '', structured: false });
+      assert.equal(form.fields.reference, '');
+      assert.equal(form.fields.euros, '42');
+    }
+  }
+});
+
+test('duplicate XML payable amounts are excluded even when identical, empty or in another currency', () => {
+  for (const pair of [
+    [['42.00'], ['84.00']], [['42.00'], ['42.00']], [['42.00'], ['']], [[''], ['']],
+    [['42.00', 'EUR'], ['42.00', 'USD']],
+  ]) {
+    for (const entries of [pair, [...pair].reverse()]) {
+      const { data } = assessParsedCardinality(cardinalityXml.replace(payableNode, payableNodes(entries)), [1, 2, [1]], cardinalityReasons.amounts);
+      assert.equal(data.totals.PayableAmount.value, entries[0][0]);
+      assert.equal(data.totals.PayableAmount.currency, entries[0][1] || 'EUR');
+      assert.equal(data.id, 'DEMO-CARDINALITY');
+    }
+  }
+});
+
+test('duplicate XML payment references are excluded even when identical or empty in either order', () => {
+  for (const pair of [['DEMO-1', 'DEMO-2'], ['DEMO-1', 'DEMO-1'], ['DEMO-1', ''], ['', '']]) {
+    for (const entries of [pair, [...pair].reverse()]) {
+      const { data } = assessParsedCardinality(cardinalityXml.replace(referenceNode, referenceNodes(entries)), [1, 1, [2]], cardinalityReasons.references);
+      assert.equal(data.payments[0].reference, entries[0]);
+      assert.equal(data.totals.PayableAmount.value, '42.00');
+    }
+  }
+});
+
+test('combined amount and reference duplicates never choose a transfer based on XML order', () => {
+  for (const reverse of [false, true]) {
+    const amounts = reverse ? [['84.00'], ['42.00']] : [['42.00'], ['84.00']];
+    const references = reverse ? ['DEMO-2', 'DEMO-1'] : ['DEMO-1', 'DEMO-2'];
+    const source = cardinalityXml.replace(payableNode, payableNodes(amounts)).replace(referenceNode, referenceNodes(references));
+    const { data } = assessParsedCardinality(source, [1, 2, [2]], cardinalityReasons.amounts);
+    assert.equal(data.totals.PayableAmount.value, amounts[0][0]);
+    assert.equal(data.payments[0].reference, references[0]);
+  }
+});
+
+test('duplicate LegalMonetaryTotal parents are excluded even if one is empty or has no payable amount', () => {
+  const total = cardinalityXml.match(/<cac:LegalMonetaryTotal>[\s\S]*?<\/cac:LegalMonetaryTotal>/)[0];
+  for (const [otherTotal, payableCount] of [
+    [total.replace(payableNode, payableNodes([['84.00']])), 2],
+    ['<cac:LegalMonetaryTotal/>', 1],
+    ['<cac:LegalMonetaryTotal><cbc:TaxInclusiveAmount currencyID="EUR">42.00</cbc:TaxInclusiveAmount></cac:LegalMonetaryTotal>', 1],
+  ]) {
+    for (const replacement of [total + otherTotal, otherTotal + total]) {
+      const { data } = assessParsedCardinality(cardinalityXml.replace(total, replacement), [2, payableCount, [1]], cardinalityReasons.totals);
+      assert.equal(data.lines.length, 1, 'the ambiguous invoice remains readable');
+    }
+  }
+});
+
+test('missing or empty XML payable amounts remain readable and keep their existing exclusion', () => {
+  for (const [replacement, count] of [['', 0], ['<cbc:PayableAmount currencyID="EUR"/>', 1]]) {
+    const { data } = assessParsedCardinality(cardinalityXml.replace(payableNode, replacement), [1, count, [1]], 'Le montant à payer est absent.');
+    assert.equal(data.totals.PayableAmount.value, '');
+    assert.equal(data.lines.length, 1);
+    assert.ok(data.warnings.some(warning => warning.includes('PayableAmount')));
+  }
+});
+
+test('cardinality counts follow namespace URIs when all UBL prefixes are renamed', () => {
+  const renamed = source => source.replaceAll('cbc:', 'basic:').replaceAll('xmlns:cbc=', 'xmlns:basic=')
+    .replaceAll('cac:', 'aggregate:').replaceAll('xmlns:cac=', 'xmlns:aggregate=');
+  const control = assessParsedCardinality(renamed(cardinalityXml));
+  assert.equal(control.form.fields.reference, 'DEMO-1');
+  const duplicated = cardinalityXml.replace(payableNode, payableNodes([['42.00'], ['84.00']]))
+    .replace(referenceNode, referenceNodes(['DEMO-1', 'DEMO-2']));
+  assessParsedCardinality(renamed(duplicated), [1, 2, [2]], cardinalityReasons.amounts);
+});
+
+test('foreign namespace homonyms and elements outside the exact direct paths do not inflate counts', () => {
+  const source = cardinalityXml.replace('<Invoice ', '<Invoice xmlns:other="urn:demo:foreign" ')
+    .replace('<cac:TaxTotal>', '<cac:TaxTotal><cac:LegalMonetaryTotal>' + payableNode + '</cac:LegalMonetaryTotal>')
+    .replace(/<\/cac:LegalMonetaryTotal>\s*<cac:InvoiceLine>/,
+      '<other:PayableAmount currencyID="EUR">84.00</other:PayableAmount><cac:AllowanceCharge>' + payableNode + '</cac:AllowanceCharge></cac:LegalMonetaryTotal>\n  <cac:InvoiceLine>')
+    .replace('<cac:PaymentMeans>', '<cac:PaymentMeans><other:PaymentID>DEMO-FOREIGN</other:PaymentID>')
+    .replace('<cac:PayeeFinancialAccount>', '<cac:PayeeFinancialAccount><cbc:PaymentID>DEMO-NESTED</cbc:PaymentID>')
+    .replace('</Invoice>', '<cbc:PaymentID>DEMO-ROOT</cbc:PaymentID><other:PaymentMeans>' + referenceNode + '</other:PaymentMeans><other:LegalMonetaryTotal>' + payableNode + '</other:LegalMonetaryTotal></Invoice>');
+  assert.ok(source.includes('<other:PayableAmount'), 'the foreign amount case was actually inserted');
+  const { data, form } = assessParsedCardinality(source);
+  assert.equal(data.totals.PayableAmount.value, '42.00');
+  assert.equal(data.payments[0].reference, 'DEMO-1');
+  assert.equal(form.fields.euros, '42');
+  assert.equal(form.fields.reference, 'DEMO-1');
+});
+
+test('multiple PaymentMeans keep the existing policy even with one reference in each block', () => {
+  const payment = cardinalityXml.match(/<cac:PaymentMeans>[\s\S]*?<\/cac:PaymentMeans>/)[0];
+  for (const next of [payment, payment.replace('DEMO-1', 'DEMO-2')]) {
+    assessParsedCardinality(cardinalityXml.replace(payment, payment + next), [1, 1, [1, 1]], 'Plusieurs moyens de paiement sont renseignés ; aucun n’est choisi automatiquement.');
+  }
 });
 
 test('Belgian references accept ordinary separators and preserve all twelve digits', () => {

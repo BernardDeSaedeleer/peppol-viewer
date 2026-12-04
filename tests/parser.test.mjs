@@ -27,6 +27,63 @@ test('credit notes use credited quantity and preserve their original signs', () 
   assert.equal(i.lines[0].quantity, '7');
   assert.equal(i.totals.PayableAmount.value, '1656.25');
 });
+
+const itemProperty = (name, value) => `<cac:AdditionalItemProperty><cbc:Name>${name}</cbc:Name><cbc:Value>${value}</cbc:Value></cac:AdditionalItemProperty>`;
+
+test('plates belong to their own invoice line and are absent by default', () => {
+  assert.deepEqual(parseInvoice(base).lines.map(line => line.registrationPlates), [[], []]);
+  let index = 0;
+  const xml = base.replaceAll('</cac:Item>', () => itemProperty('Plaque', ['DEMO-001', 'DEMO-002'][index++]) + '</cac:Item>');
+  assert.deepEqual(parseInvoice(xml).lines.map(line => line.registrationPlates), [['DEMO-001'], ['DEMO-002']]);
+});
+
+test('plate labels accept explicit French variants while empty and unrelated properties are ignored', () => {
+  const properties = [
+    itemProperty('  PLAQUE  ', 'DEMO-A'),
+    itemProperty("Plaque   d'immatriculation", 'DEMO-B'),
+    itemProperty('Plaque d’immatriculation', 'DEMO-C'),
+    itemProperty('  Immatriculation ', 'DEMO-D'),
+    itemProperty('Plaque', ' \n '),
+    '<cac:AdditionalItemProperty><cbc:Name>Plaque</cbc:Name></cac:AdditionalItemProperty>',
+    itemProperty('', 'DEMO-E'),
+    itemProperty('N° châssis', 'DEMO-F'),
+    itemProperty('Registration number', 'DEMO-G'),
+    itemProperty('Ancienne plaque', 'DEMO-H'),
+  ].join('');
+  const invoice = parseInvoice(base.replace('</cac:Item>', properties + '</cac:Item>'));
+  assert.deepEqual(invoice.lines.map(line => line.registrationPlates), [['DEMO-A', 'DEMO-B', 'DEMO-C', 'DEMO-D'], []]);
+});
+
+test('plate extraction uses direct UBL namespace paths, independent of prefixes', () => {
+  const properties = itemProperty('Plaque', 'DEMO-UBL')
+    + '<other:AdditionalItemProperty xmlns:other="urn:foreign"><cbc:Name>Plaque</cbc:Name><cbc:Value>DEMO-FOREIGN</cbc:Value></other:AdditionalItemProperty>'
+    + '<cac:AdditionalItemProperty xmlns:other="urn:foreign"><other:Name>Plaque</other:Name><cbc:Value>DEMO-NAME</cbc:Value></cac:AdditionalItemProperty>'
+    + '<cac:AdditionalItemProperty xmlns:other="urn:foreign"><cbc:Name>Plaque</cbc:Name><other:Value>DEMO-VALUE</other:Value></cac:AdditionalItemProperty>'
+    + '<cac:AdditionalItemProperty><cbc:Name>Contrat</cbc:Name>' + itemProperty('Plaque', 'DEMO-NESTED') + '</cac:AdditionalItemProperty>';
+  const xml = base.replace('</cac:Item>', properties + '</cac:Item>')
+    .replace('<cac:InvoiceLine>', '<cac:InvoiceLine>' + itemProperty('Plaque', 'DEMO-OUTSIDE-ITEM'));
+  const changedPrefixes = xml.replaceAll('cbc:', 'basic:').replaceAll('xmlns:cbc=', 'xmlns:basic=')
+    .replaceAll('cac:', 'aggregate:').replaceAll('xmlns:cac=', 'xmlns:aggregate=');
+  assert.deepEqual(parseInvoice(xml).lines.map(line => line.registrationPlates), [['DEMO-UBL'], []]);
+  assert.deepEqual(parseInvoice(changedPrefixes), parseInvoice(xml));
+});
+
+test('plate values retain case, spacing, Unicode and repeated values without a second entity decoding', () => {
+  const raw = '  Démo  e\u0301-ß &amp;apos; &lt;img src=x&gt;  ';
+  const expected = 'Démo  e\u0301-ß &apos; <img src=x>';
+  const xml = base.replace('</cac:Item>', itemProperty('Plaque', raw).repeat(2) + '</cac:Item>');
+  assert.deepEqual(parseInvoice(xml).lines[0].registrationPlates, [expected, expected]);
+  assert.ok(xml.includes(raw), 'the input XML remains unchanged');
+});
+
+test('credit-note line plates use the same extraction as invoice lines', () => {
+  const xml = fixture('base-creditnote-correction.xml')
+    .replace('</cac:Item>', itemProperty('Plaque', 'DEMO-CREDIT') + '</cac:Item>');
+  const invoice = parseInvoice(xml);
+  assert.equal(invoice.credit, true);
+  assert.deepEqual(invoice.lines[0].registrationPlates, ['DEMO-CREDIT']);
+  assert.ok(invoice.lines.slice(1).every(line => line.registrationPlates.length === 0));
+});
 test('official discounts, charges, prepayment and multiple tax categories', () => {
   const i = parseInvoice(fixture('Allowance-example.xml'));
   assert.equal(i.totals.AllowanceTotalAmount.value, '200');

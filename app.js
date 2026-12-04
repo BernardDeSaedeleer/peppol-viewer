@@ -139,6 +139,7 @@
     data.lines.forEach(line => {
       const description = append(el('td', 'line-description'), el('span', 'line-title', line.name || '—'));
       [...line.descriptions, ...line.notes].forEach(t => description.append(el('span', 'line-detail', t)));
+      line.registrationPlates.forEach(plate => description.append(el('span', 'line-detail', 'Plaque d’immatriculation : ' + plate)));
       line.adjustments.forEach(a => description.append(el('span', 'line-detail', `${a.charge ? 'Frais' : 'Remise'}${a.reason ? ' · ' + a.reason : ''} : ${m(a.amount)}${a.percent ? ' (' + decimal(a.percent) + ' %)' : ''}`)));
       const qty = append(el('td', 'number', decimal(line.quantity)), el('span', 'unit', units[line.unit] || line.unit));
       const price = el('td', 'number', m(line.price));

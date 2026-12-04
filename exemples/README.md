@@ -2,7 +2,7 @@
 
 Ces fichiers utilisent des sociétés, adresses et références fictives. Les
 coordonnées de paiement sont inventées, sauf l’IBAN du spécimen public Febelfin
-repris dans les exemples 07 à 11 pour tester sa clé de contrôle. L’exemple 12
+repris dans les exemples 07 à 11 et 13 pour tester sa clé de contrôle. L’exemple 12
 utilise volontairement un IBAN invalide. Les identifiants « DEMO »,
 « BE0000000000 » et « COMPTE-FICTIF-NE-PAS-PAYER » ne sont pas utilisables.
 **Aucun paiement ni envoi sur le réseau Peppol ne doit être effectué.**
@@ -30,8 +30,9 @@ Ils servent à tester le lecteur. Ils ne constituent pas des factures à émettr
 | [10-accents-decomposes-27.xml](10-accents-decomposes-27.xml) | Nom décomposé de 27 caractères affichés | **292,82 EUR** ; nom conservé intégralement dans la facture ; « Le nom du bénéficiaire dépasse les 26 caractères du gabarit. » |
 | [11-communication-trop-longue.xml](11-communication-trop-longue.xml) | Communication libre de 35 caractères, virement explicite (code 58) | **292,82 EUR** ; communication complète dans le paiement ; « La communication dépasse les 34 caractères du gabarit. » |
 | [12-iban-invalide.xml](12-iban-invalide.xml) | Compte bénéficiaire volontairement invalide | **292,82 EUR** ; compte conservé dans le paiement ; « L’IBAN du bénéficiaire est invalide. » |
+| [13-plaques-immatriculation.xml](13-plaques-immatriculation.xml) | Deux véhicules et une ligne sans plaque ; propriétés d’article avec deux libellés reconnus | **292,82 EUR** ; `DEMO-A` sous le véhicule A, `DEMO-B` sous le véhicule B, aucun libellé de plaque sous les frais ; bulletin présent |
 
-Les exemples 07 à 11 utilisent l’IBAN du spécimen public Febelfin (`BE68 5390 0754 7034`) pour exercer le contrôle de clé. Sa validité syntaxique ne signifie pas qu’un paiement est autorisé. **Ne pas payer**. La communication et les autres données restent fictives.
+Les exemples 07 à 11 et 13 utilisent l’IBAN du spécimen public Febelfin (`BE68 5390 0754 7034`) pour exercer le contrôle de clé. Sa validité syntaxique ne signifie pas qu’un paiement est autorisé. **Ne pas payer**. La communication et les autres données restent fictives.
 
 Pour la candidate v0.1.6, le nom fictif « Atelier Pixel Démo » reste dans la limite
 de 26 caractères du gabarit. La communication structurée doit occuper seule sa
@@ -74,6 +75,19 @@ uniquement le bulletin ; leurs valeurs ne doivent être ni coupées ni réparée
 Après chaque exclusion, rouvrir le 09 : le bulletin doit revenir et l’ancien
 message disparaître. Les notes visibles dans chaque facture rappellent le cas
 testé et le résultat attendu.
+
+## Vérifier les plaques d’immatriculation — v0.1.8
+
+Ouvrir l’exemple **13** : « Véhicule A — démonstration » doit être suivi de sa
+description puis de « Plaque d’immatriculation : DEMO-A ». La ligne du véhicule B
+doit afficher seulement sa propre plaque, `DEMO-B`. La troisième ligne, sans
+propriété de plaque, ne doit ajouter ni libellé vide ni tiret. Les deux valeurs
+sont des identifiants de démonstration ; le lecteur les affiche sans vérifier
+leur conformité à un format national.
+
+Vérifier le même ordre dans l’aperçu d’impression et le PDF. Rouvrir ensuite
+l’exemple 01 : aucune plaque de l’exemple précédent ne doit subsister. Les
+autres propriétés fictives de l’exemple 13 (contrat, châssis) restent hors aperçu.
 
 ## Vérifier les erreurs
 
