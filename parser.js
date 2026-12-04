@@ -39,6 +39,13 @@
   function adjustment(n) {
     return { charge: ['true', '1'].includes(value(n, 'cbc:ChargeIndicator')), reason: value(n, 'cbc:AllowanceChargeReason') || value(n, 'cbc:AllowanceChargeReasonCode'), amount: amount(n, 'cbc:Amount'), base: amount(n, 'cbc:BaseAmount'), percent: value(n, 'cbc:MultiplierFactorNumeric') };
   }
+  function registrationPlates(line) {
+    return nodes(line, 'cac:Item/cac:AdditionalItemProperty').filter(property => {
+      // Only the label is matched flexibly; the plate remains supplier-provided text.
+      const name = value(property, 'cbc:Name').toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ');
+      return ['plaque', "plaque d'immatriculation", 'immatriculation'].includes(name);
+    }).map(property => value(property, 'cbc:Value')).filter(Boolean);
+  }
   function parseInvoice(xml) {
     if (typeof xml !== 'string' || !xml.trim()) throw new Error('Le fichier est vide. Choisissez une facture XML.');
     if (new TextEncoder().encode(xml).length > MAX_BYTES) throw new Error('Le fichier dépasse la limite de 5 Mo.');
@@ -101,6 +108,7 @@
         const price = first(line, 'cac:Price');
         return {
           id: value(line, 'cbc:ID'), name: value(line, 'cac:Item/cbc:Name'), descriptions: values(line, 'cac:Item/cbc:Description'), notes: values(line, 'cbc:Note'),
+          registrationPlates: registrationPlates(line),
           quantity: value(line, quantityPath), unit: attr(line, quantityPath, 'unitCode'),
           price: amount(price, 'cbc:PriceAmount'), priceBase: value(price, 'cbc:BaseQuantity'), priceUnit: attr(price, 'cbc:BaseQuantity', 'unitCode'),
           taxCategory: value(line, 'cac:Item/cac:ClassifiedTaxCategory/cbc:ID'), taxPercent: value(line, 'cac:Item/cac:ClassifiedTaxCategory/cbc:Percent'),

@@ -33,13 +33,68 @@ function harness() {
   const registered = [];
   doc.modelContext = { registerTool(tool) { registered.push(tool); } };
   let printCount = 0;
-  const context = vm.createContext({ document: doc, window: { addEventListener() {}, scrollTo() {}, print() { printCount++; } }, DOMParser, TextEncoder, TextDecoder, AbortController });
+  let printedInvoice = '';
+  const context = vm.createContext({ document: doc, window: { addEventListener() {}, scrollTo() {}, print() { printCount++; printedInvoice = new XMLSerializer().serializeToString(doc.getElementById('invoice')); } }, DOMParser, TextEncoder, TextDecoder, AbortController });
   vm.runInContext(fs.readFileSync(new URL('../parser.js', import.meta.url), 'utf8'), context);
   vm.runInContext(fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8'), context);
-  return { doc, registered, focusedElement: () => focusedElement, printCount: () => printCount, emit: (n, event, data) => (listeners.get(n)?.[event] || []).forEach(f => f(data)), serialized: () => new XMLSerializer().serializeToString(doc.getElementById('invoice')) };
+  return { doc, registered, focusedElement: () => focusedElement, printCount: () => printCount, printedInvoice: () => printedInvoice, emit: (n, event, data) => (listeners.get(n)?.[event] || []).forEach(f => f(data)), serialized: () => new XMLSerializer().serializeToString(doc.getElementById('invoice')) };
 }
 const xml = fs.readFileSync(new URL('fixtures/base-example.xml', import.meta.url), 'utf8');
 const transferXml = fs.readFileSync(new URL('../exemples/07-bulletin-virement.xml', import.meta.url), 'utf8');
+
+function withLinePlates(source, groups) {
+  let item = 0;
+  return source.replace(/<\/cac:Item>/g, closing => (groups[item++] || []).map(value =>
+    `<cac:AdditionalItemProperty><cbc:Name>Plaque</cbc:Name><cbc:Value>${value}</cbc:Value></cac:AdditionalItemProperty>`).join('') + closing);
+}
+function lineDescriptions(invoice) {
+  return Array.from(invoice.getElementsByTagName('td')).filter(node => node.className === 'line-description');
+}
+
+test('registration plates follow their own vehicle descriptions in the invoice sent to print', () => {
+  const h = harness();
+  const source = withLinePlates(xml, [['DEMO-A-001', 'DEMO-A-002'], ['DEMO-B-003']]);
+  h.registered[0].execute({ xml: source });
+  const descriptions = lineDescriptions(h.doc.getElementById('invoice'));
+  assert.equal(descriptions.length, 2);
+  assert.deepEqual(Array.from(descriptions[0].childNodes).map(node => node.textContent), [
+    'item name', 'Description of item', 'Plaque d’immatriculation : DEMO-A-001', 'Plaque d’immatriculation : DEMO-A-002',
+  ]);
+  assert.deepEqual(Array.from(descriptions[1].childNodes).map(node => node.textContent), [
+    'item name 2', 'Description 2', 'Plaque d’immatriculation : DEMO-B-003',
+  ]);
+  for (const description of descriptions) {
+    for (const detail of Array.from(description.childNodes).slice(1)) assert.equal(detail.className, 'line-detail');
+  }
+  const displayedInvoice = h.serialized();
+  h.doc.getElementById('print').click();
+  assert.equal(h.printCount(), 1);
+  assert.equal(h.printedInvoice(), displayedInvoice, 'printing uses the same invoice content, including each vehicle’s plates');
+});
+
+test('missing or empty plates show no label and replacing a document clears previous plates', () => {
+  const h = harness();
+  for (const source of [xml, withLinePlates(xml, [['', '  '], []])]) {
+    h.registered[0].execute({ xml: withLinePlates(xml, [['DEMO-OLD-001'], []]) });
+    assert.match(h.doc.getElementById('invoice').textContent, /Plaque d’immatriculation : DEMO-OLD-001/);
+    h.registered[0].execute({ xml: source });
+    assert.doesNotMatch(h.doc.getElementById('invoice').textContent, /Plaque d’immatriculation|DEMO-OLD-001/);
+    assert.equal(lineDescriptions(h.doc.getElementById('invoice'))[0].childNodes.length, 2);
+  }
+});
+
+test('plate values stay literal text without HTML interpretation or a second entity decoding', () => {
+  const h = harness();
+  const source = withLinePlates(xml, [['&lt;img src=x onerror=alert(1)&gt;', 'DEMO-&amp;apos;É-001'], []]);
+  h.registered[0].execute({ xml: source });
+  const invoice = h.doc.getElementById('invoice');
+  const description = lineDescriptions(invoice)[0];
+  assert.ok(description.textContent.includes('Plaque d’immatriculation : <img src=x onerror=alert(1)>'));
+  assert.ok(description.textContent.includes('Plaque d’immatriculation : DEMO-&apos;É-001'));
+  assert.ok(!description.textContent.includes("DEMO-'É-001"));
+  assert.equal(invoice.getElementsByTagName('img').length, 0);
+  assert.match(h.serialized(), /&lt;img src=x onerror=alert\(1\)&gt;/);
+});
 
 function formFields(svg, name) {
   return Array.from(svg.getElementsByTagName('text')).filter(node => node.getAttribute('data-field') === name);

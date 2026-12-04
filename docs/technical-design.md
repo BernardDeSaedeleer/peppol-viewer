@@ -1,5 +1,10 @@
 # Peppol Viewer — Conception technique
 
+La **v0.1.8 en préparation**, documentée le 4 décembre 2026, ajoute la restitution
+des plaques d’immatriculation par ligne, à l’écran et à l’impression. Elle part
+de la dernière version GitHub publiée, la v0.1.7. Le mapping et ses limites sont
+décrits en section 5.3 ; les résultats historiques ci-dessous gardent leur portée.
+
 La **v0.1.7, publiée en préversion le 14 novembre 2026**, réunit l’application
 dans un seul fichier HTML téléchargeable. Les 57 tests passent. Les 20 scénarios
 d’interface ont aussi été exécutés avec les scripts extraits du fichier distribué.
@@ -317,6 +322,7 @@ Chaque ligne est lue sous `cac:InvoiceLine` ou `cac:CreditNoteLine`.
 | `name` | `cac:Item/cbc:Name` | Intitulé principal |
 | `descriptions` | `cac:Item/cbc:Description` | Textes secondaires |
 | `notes` | `cbc:Note` | Sous la description |
+| `registrationPlates` | `cac:Item/cac:AdditionalItemProperty/cbc:Value`, filtré par le `cbc:Name` du même groupe | Une mention « Plaque d’immatriculation : valeur » par occurrence, après les descriptions et notes |
 | `quantity`, `unit` | `cbc:InvoicedQuantity` ou `cbc:CreditedQuantity`, `@unitCode` | Valeur et unité |
 | `price` | `cac:Price/cbc:PriceAmount` | Prix net HT fourni |
 | `priceBase`, `priceUnit` | `cac:Price/cbc:BaseQuantity`, `@unitCode` | « pour N unités » si renseigné |
@@ -324,6 +330,28 @@ Chaque ligne est lue sous `cac:InvoiceLine` ou `cac:CreditNoteLine`.
 | `taxPercent` | `cac:Item/cac:ClassifiedTaxCategory/cbc:Percent` | Pourcentage, y compris zéro |
 | `amount` | `cbc:LineExtensionAmount` | Total HT de ligne fourni |
 | `adjustments` | `cac:AllowanceCharge` | Remises/frais sous la description |
+
+Depuis la v0.1.8, `registrationPlates` est un tableau de chaînes, vide si aucune
+plaque n’est renseignée. Les propriétés retenues portent l’un des libellés
+`Plaque`, `Plaque d’immatriculation` ou `Immatriculation`. La comparaison ignore
+la casse, les espaces périphériques ou répétés et la différence entre apostrophe
+droite et courbe. Cette souplesse concerne uniquement le nom de propriété.
+
+Chaque valeur non vide est extraite avec la lecture textuelle habituelle : les
+espaces périphériques sont retirés, mais la casse, les espaces internes, les
+accents et les signes sont conservés. Les occurrences restent dans l’ordre du
+XML, sans dédoublonnage. Une entité déjà décodée par le parseur XML n’est pas
+décodée une seconde fois. Aucun numéro n’est déduit d’une description ou d’une
+autre référence ; les autres propriétés d’article restent hors aperçu.
+
+Le rattachement est strictement local à l’article de chaque `InvoiceLine` ou
+`CreditNoteLine`, ce qui permet plusieurs véhicules sur un document. L’absence
+de plaque n’ajoute ni tiret ni avertissement. Le rendu utilise `textContent` dans
+la cellule de description, après les descriptions et notes et avant les remises
+ou frais. Le même contenu est imprimé par les styles existants ; aucune copie
+distincte n’est fabriquée pour le PDF. L’exemple fictif
+[`13-plaques-immatriculation.xml`](../exemples/13-plaques-immatriculation.xml)
+permet de comparer deux véhicules avec plaque et une ligne sans plaque.
 
 ### 5.4 Remises et frais
 
@@ -978,11 +1006,31 @@ Les fichiers de facture privés restent locaux. Les exemples, captures et
 éventuels documents partagés doivent utiliser uniquement des données fictives
 ou les spécimens publics déjà documentés.
 
+### 10.5 Vérifications de la candidate v0.1.8
+
+Contrôles du **4 décembre 2026**, sur une branche issue de `main` GitHub
+au commit `df30addb111d157ec115d01d940c49a4f4f6ff7a` (v0.1.7) :
+
+| Contrôle | Résultat et portée |
+| --- | --- |
+| Tests automatisés | **65 tests sur 65 passent** : 19 lecteur XML, 21 paiement, 23 application et 2 construction/version |
+| Plaques | Libellés reconnus, valeurs absentes ou vides, plusieurs véhicules, plusieurs occurrences, namespaces, notes de crédit et valeurs conservées sans second décodage |
+| HTML autonome | Build réussi, scripts et styles embarqués, empreintes CSP vérifiées ; bulletin conservé |
+| Écran | Exemple 13 ouvert par sélection de fichier dans le navigateur intégré depuis le HTML construit servi localement : plaques sous les deux véhicules, aucune mention sous la troisième ligne, bulletin présent |
+| Facture fournie | Contrôle local de la plaque attendue ; toutes les autres données du modèle restent identiques à celles extraites par la v0.1.7 ; empreinte du fichier XML inchangée |
+| Impression | Le test applicatif vérifie que la commande d’impression reçoit le même contenu de facture, avec les plaques ; la classe `line-detail` garde ses styles d’impression existants |
+| PDF natif | La commande Imprimer / PDF a expiré dans le navigateur intégré, sans PDF exploitable. Le rendu PDF natif de cette version reste à vérifier ; le test de contenu ne valide pas la pagination |
+
+Aucune facture privée ni donnée issue de celle-ci n’est ajoutée au dépôt ou au
+fichier distribué. L’exemple 13 utilise exclusivement les données fictives et le
+spécimen public documentés dans le guide des exemples.
+
 ## 11. Exploitation, construction et publication
 
 ### 11.1 Exécution locale
 
-Pour l’usage direct, ouvrir `Peppol-Viewer-0.1.7.html` avec un navigateur moderne.
+Pour l’usage direct, ouvrir le fichier HTML de la version téléchargée avec un
+navigateur moderne. La candidate actuelle est `Peppol-Viewer-0.1.8.html`.
 Depuis les sources, le même fichier se trouve sous `dist/index.html` après le build.
 Node et pnpm servent au développement.
 
@@ -1047,8 +1095,8 @@ installées, les archives et les factures personnelles ne font pas partie du dé
 
 Avant une distribution, exécuter les tests, renseigner la version dans
 `package.json` et les changements dans `CHANGELOG.md`, puis construire `dist/`.
-Pour la v0.1.7, le fichier à distribuer est une copie de `dist/index.html` nommée
-`Peppol-Viewer-0.1.7.html`. Les exemples et leur guide se trouvent dans le
+Pour la candidate v0.1.8, le fichier à préparer est une copie de `dist/index.html`
+nommée `Peppol-Viewer-0.1.8.html`. Les exemples et leur guide se trouvent dans le
 dossier `exemples/` du dépôt.
 
 Un changement exclusivement documentaire n’exige pas de redistribuer l’application :
@@ -1083,7 +1131,7 @@ ne démontre pas la prise en charge du nouveau format.
 | --- | --- |
 | Pas de XSD/Schematron ou contrôle des cardinalités | Des erreurs métier peuvent rester invisibles |
 | Première occurrence pour beaucoup de champs simples | Les répétitions inattendues ne sont pas toutes restituées |
-| Mapping synthétique | Certaines informations de livraison, propriétés d’articles, détails de prix et identifiants restent hors aperçu |
+| Mapping synthétique | Certaines informations de livraison, propriétés d’articles autres que les plaques reconnues, détails de prix et identifiants restent hors aperçu |
 | Devise seulement reconnue par sa forme | Un code de trois lettres n’est pas nécessairement une devise valide |
 | Date et nombre formatés sans validation métier | Des valeurs invalides peuvent rester visibles telles quelles |
 | `ChargeIndicator` interprété comme remise sauf `true`/`1` | Une valeur manquante ou incorrecte n’est pas signalée spécifiquement |

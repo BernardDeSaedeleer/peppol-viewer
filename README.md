@@ -20,6 +20,11 @@ nécessite Internet ; aucune vérification automatique n’est effectuée.
 Cette **préversion** est destinée aux premiers essais et retours utilisateurs.
 La pagination PDF reste à vérifier selon le navigateur et le document.
 
+La **v0.1.8 en préparation** ajoute les plaques d’immatriculation présentes dans
+les propriétés des articles XML, sous la description de chaque véhicule à l’écran
+et à l’impression. Les données source restent inchangées. Le lien de téléchargement
+ci-dessus pointe vers la dernière préversion publiée, la v0.1.7.
+
 La **v0.1.5, publiée le 30 octobre 2026**, ajoute un bulletin
 d’aide au paiement en fin de facture lorsque les informations permettent de
 présenter un virement sans ambiguïté, ainsi que le formatage des communications
@@ -70,13 +75,15 @@ navigateurs compatibles. Les lignes d’un tableau large défilent horizontaleme
 
 ## Exemples de démonstration
 
-Le dossier [`exemples`](exemples/README.md) contient douze documents de démonstration
+Le dossier [`exemples`](exemples/README.md) contient treize documents de démonstration
 et deux fichiers volontairement invalides. Les données sont fictives, sauf l’IBAN
 du spécimen public Febelfin utilisé dans l’exemple de bulletin : aucun paiement ne
 doit être effectué. Le guide précise les montants attendus et les fonctionnalités
 à tester. Les exemples 08 à 12 permettent de comparer les accents précomposés et
 décomposés, les limites de 26/27 caractères, une communication trop longue et un
-IBAN invalide. Ces fichiers sont exclus de la publication statique.
+IBAN invalide. L’exemple 13 présente deux véhicules avec leur plaque et une ligne
+sans plaque. Ces fichiers sont exclus de la publication statique. L’archive v0.1.6
+ci-dessous ne contient pas le nouvel exemple 13, disponible dans le dépôt.
 
 [Télécharger les exemples fictifs et leur guide](https://github.com/BernardDeSaedeleer/peppol-viewer/releases/download/v0.1.6/Exemples-Peppol-Viewer-0.1.6.zip).
 
@@ -86,6 +93,9 @@ IBAN invalide. Ces fichiers sont exclus de la publication statique.
   `urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0`.
 - Fournisseur, client, références, lignes, base du prix unitaire, remises/frais de
   ligne et globaux, ventilation TVA, totaux, acompte, arrondi et paiement.
+- Plaque d’immatriculation sous la description de la ligne concernée, lorsque la
+  propriété d’article `Plaque`, `Plaque d’immatriculation` ou `Immatriculation`
+  contient une valeur. Une ligne sans plaque n’affiche aucun libellé vide.
 - Montants et signes repris du XML, sans calcul comptable et sans conversion de devise.
   Les décimales sont formatées comme des chaînes, sans perte liée aux nombres flottants.
 - Namespaces XML reconnus indépendamment des préfixes choisis par le fournisseur.
@@ -251,14 +261,15 @@ Numérotation `MAJEURE.MINEURE.CORRECTIF` :
 - `0.1.5` : préversion du 30 octobre 2026 ; bulletin d’aide au paiement et présentation des communications structurées belges.
 - `0.1.6` introduit le gabarit Febelfin à dimensions fixes, les exclusions explicites et les accents combinants (31 octobre 2026).
 - `0.1.7` regroupe l’application dans un seul fichier HTML, publié en préversion le 14 novembre 2026.
+- `0.1.8` en préparation : plaques d’immatriculation par ligne à l’écran et dans le PDF, sans modification du XML.
 - `0.2.0` : ajout de fonctionnalités pendant la phase de préparation.
 - `1.0.0` : première version stable ; ensuite, changement majeur pour une évolution
   incompatible, mineur pour une fonction compatible, correctif pour une réparation.
 
 Pour préparer une distribution : modifier `version` dans `package.json`, décrire les
 changements dans [`CHANGELOG.md`](CHANGELOG.md), exécuter les tests puis
-`node scripts/build.mjs`. Pour la v0.1.7, distribuer une copie de `dist/index.html`
-nommée `Peppol-Viewer-0.1.7.html`. Conserver chaque version
+`node scripts/build.mjs`. Pour la candidate v0.1.8, préparer une copie de `dist/index.html`
+nommée `Peppol-Viewer-0.1.8.html`. Conserver chaque version
 déjà distribuée sans en remplacer les fichiers ; attribuer un nouveau numéro à la
 distribution suivante. `node scripts/version.mjs` permet aussi de synchroniser
 uniquement le pied de page avant d’ouvrir le fichier source `index.html` directement.

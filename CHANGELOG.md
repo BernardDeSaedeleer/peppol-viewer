@@ -3,6 +3,16 @@
 Chaque version distribuée conserve son numéro et ses fichiers. Les changements
 suivants appartiennent à une nouvelle version, renseignée dans `package.json`.
 
+## 0.1.8 — en préparation
+
+- Affichage de la plaque d’immatriculation sous la description de chaque véhicule,
+  à l’écran et dans la facture imprimée ou enregistrée en PDF, lorsque le XML la fournit.
+- Lecture des propriétés d’article nommées `Plaque`, `Immatriculation` ou
+  `Plaque d’immatriculation`. Chaque plaque reste liée à sa ligne ; les valeurs
+  absentes ou vides n’ajoutent aucun libellé. Les données XML ne sont pas modifiées.
+- Exemple fictif 13 avec deux véhicules et une ligne sans plaque.
+- Distribution conservée sous la forme d’un fichier HTML autonome.
+
 ## 0.1.7 — 2026-11-14 — préversion
 
 - L’application s’ouvre par double-clic sur `Peppol-Viewer-0.1.7.html`.
